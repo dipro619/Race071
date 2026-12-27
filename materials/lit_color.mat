@@ -1,0 +1,27 @@
+// Untextured PBR surface: vertex RGB = colour, vertex alpha = roughness.
+// Used for glass, tyres, chrome, coins.
+material {
+    name : LitColor,
+    shadingModel : lit,
+    requires : [ color ],
+    parameters : [
+        { type : float4, name : baseColorFactor },
+        { type : float, name : roughnessFactor },
+        { type : float, name : metallic },
+        { type : float, name : reflectance },
+        { type : float4, name : emissive }
+    ]
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        vec4 c = getColor();
+        material.baseColor.rgb = c.rgb * materialParams.baseColorFactor.rgb;
+        material.baseColor.a = 1.0;
+        material.roughness = clamp(c.a * materialParams.roughnessFactor, 0.045, 1.0);
+        material.metallic = materialParams.metallic;
+        material.reflectance = materialParams.reflectance;
+        material.emissive = vec4(materialParams.emissive.rgb, 0.0);
+    }
+}

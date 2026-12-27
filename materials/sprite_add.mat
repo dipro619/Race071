@@ -1,0 +1,22 @@
+// Additive sprites: rain streaks, lamp halos, headlight beams, nitro flames.
+material {
+    name : SpriteAdd,
+    shadingModel : unlit,
+    blending : add,
+    depthWrite : false,
+    culling : none,
+    requires : [ uv0, color ],
+    parameters : [
+        { type : sampler2d, name : sprite },
+        { type : float4, name : tint }
+    ]
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        vec4 t = texture(materialParams_sprite, getUV0());
+        vec4 c = getColor();
+        material.baseColor = vec4(t.rgb * c.rgb * materialParams.tint.rgb * (c.a * materialParams.tint.a), 0.0);
+    }
+}

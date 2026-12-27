@@ -1,0 +1,55 @@
+// Wet asphalt: lane paint + grain normal map + puddle mask that drives roughness,
+// plus a screen-space lookup into the half-resolution planar reflection target.
+material {
+    name : Road,
+    shadingModel : lit,
+    requires : [ uv0 ],
+    parameters : [
+        { type : sampler2d, name : albedo },
+        { type : sampler2d, name : normalMap },
+        { type : sampler2d, name : puddles },
+        { type : sampler2d, name : reflection },
+        { type : float, name : reflectionStrength },
+        { type : float, name : wetness }
+    ]
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        vec2 uv = getUV0();
+        vec4 pud = texture(materialParams_puddles, uv * vec2(0.5, 0.4));
+        float wet = smoothstep(0.42, 0.70, pud.r) * materialParams.wetness;
+
+        vec3 n = texture(materialParams_normalMap, uv * vec2(8.0, 6.0)).xyz * 2.0 - 1.0;
+        n.xy *= mix(0.85, 0.04, wet);
+        material.normal = normalize(n);
+
+        prepareMaterial(material);
+
+        vec4 base = texture(materialParams_albedo, uv);
+        material.baseColor.rgb = base.rgb * mix(1.0, 0.5, wet);
+        material.baseColor.a = 1.0;
+        // damp asphalt between puddles, mirror-like inside them
+        material.roughness = mix(base.a * mix(0.50, 0.85, pud.g), 0.035, wet);
+        material.metallic = 0.0;
+        material.reflectance = mix(0.45, 0.6, wet);
+
+        float strength = materialParams.reflectionStrength;
+        if (strength > 0.0) {
+            vec2 suv = getNormalizedViewportCoord().xy;
+            suv.y = 1.0 - suv.y;                 // mirrored camera renders upside down
+            suv += n.xy * 0.02;
+            float blur = mix(0.010, 0.0015, wet);
+            vec3 refl = texture(materialParams_reflection, suv).rgb * 0.4;
+            refl += texture(materialParams_reflection, suv + vec2(blur, 0.0)).rgb * 0.15;
+            refl += texture(materialParams_reflection, suv - vec2(blur, 0.0)).rgb * 0.15;
+            refl += texture(materialParams_reflection, suv + vec2(0.0, blur * 2.5)).rgb * 0.15;
+            refl += texture(materialParams_reflection, suv - vec2(0.0, blur * 2.5)).rgb * 0.15;
+            float NoV = clamp(dot(getWorldNormalVector(), getWorldViewVector()), 0.0, 1.0);
+            float fresnel = 0.04 + 0.96 * pow(1.0 - NoV, 4.0);
+            float mirror = mix(0.30, 1.0, wet);
+            // w = 0: the target already holds pre-exposed colour, add it as-is
+            material.emissive = vec4(refl * (fresnel * mirror * strength), 0.0);
+        }
+    }
+}

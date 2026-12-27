@@ -1,0 +1,18 @@
+// Unlit emitters: neon signs, lamp heads, head/tail lights. tint.a is an HDR gain.
+material {
+    name : Emissive,
+    shadingModel : unlit,
+    requires : [ uv0, color ],
+    parameters : [
+        { type : sampler2d, name : atlas },
+        { type : float4, name : tint }
+    ]
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        vec4 t = texture(materialParams_atlas, getUV0());
+        material.baseColor = vec4(t.rgb * getColor().rgb * materialParams.tint.rgb * materialParams.tint.a, 1.0);
+    }
+}

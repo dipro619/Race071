@@ -1,0 +1,24 @@
+// Generic textured PBR surface. Texture alpha carries roughness; vertex colour tints.
+material {
+    name : LitTextured,
+    shadingModel : lit,
+    requires : [ uv0, color ],
+    parameters : [
+        { type : sampler2d, name : albedo },
+        { type : float4, name : baseColorFactor },
+        { type : float, name : roughnessFactor },
+        { type : float, name : metallic },
+        { type : float2, name : uvScale }
+    ]
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        vec4 tex = texture(materialParams_albedo, getUV0() * materialParams.uvScale);
+        material.baseColor.rgb = tex.rgb * materialParams.baseColorFactor.rgb * getColor().rgb;
+        material.baseColor.a = 1.0;
+        material.roughness = clamp(tex.a * materialParams.roughnessFactor, 0.045, 1.0);
+        material.metallic = materialParams.metallic;
+    }
+}

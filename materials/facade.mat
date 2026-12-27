@@ -1,0 +1,28 @@
+// Batched building walls: brick albedo + a window atlas whose RGB is emissive light
+// and whose alpha marks glass. Vertex alpha switches windows off (roofs, blank walls).
+material {
+    name : Facade,
+    shadingModel : lit,
+    requires : [ uv0, color ],
+    parameters : [
+        { type : sampler2d, name : brick },
+        { type : sampler2d, name : windows },
+        { type : float, name : emissiveStrength }
+    ]
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        vec2 uv = getUV0();
+        vec4 tint = getColor();
+        vec4 win = texture(materialParams_windows, uv);
+        vec4 br = texture(materialParams_brick, uv * vec2(24.0, 27.2));
+        float glass = win.a * tint.a;
+        material.baseColor.rgb = mix(br.rgb * tint.rgb, vec3(0.015, 0.02, 0.035), glass);
+        material.baseColor.a = 1.0;
+        material.roughness = mix(br.a, 0.10, glass);
+        material.metallic = 0.0;
+        material.emissive = vec4(win.rgb * (glass * materialParams.emissiveStrength), 0.0);
+    }
+}

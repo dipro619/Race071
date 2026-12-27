@@ -1,0 +1,49 @@
+// Metallic paint under clear coat, with a livery texture and raindrops that
+// perturb the normals and smooth the roughness where a droplet sits.
+material {
+    name : CarPaint,
+    shadingModel : lit,
+    requires : [ uv0 ],
+    variables : [ localPos ],
+    parameters : [
+        { type : sampler2d, name : livery },
+        { type : sampler2d, name : droplets },
+        { type : float4, name : baseColorFactor },
+        { type : float, name : metallic },
+        { type : float, name : roughness },
+        { type : float, name : clearCoat },
+        { type : float, name : clearCoatRoughness },
+        { type : float, name : dropletStrength },
+        { type : float, name : dropletScale }
+    ]
+}
+
+vertex {
+    void materialVertex(inout MaterialVertexInputs material) {
+        material.localPos = getPosition();
+    }
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        vec3 p = variable_localPos.xyz;
+        // xz for horizontal panels; the y term makes drops streak down vertical ones
+        vec2 duv = p.xz * materialParams.dropletScale + p.yy * vec2(0.31, 0.47) * materialParams.dropletScale;
+        vec4 d = texture(materialParams_droplets, duv);
+        vec3 n = d.xyz * 2.0 - 1.0;
+        n.xy *= materialParams.dropletStrength;
+        n = normalize(n);
+        material.normal = n;
+        material.clearCoatNormal = n;
+
+        prepareMaterial(material);
+
+        vec4 tex = texture(materialParams_livery, getUV0());
+        material.baseColor.rgb = tex.rgb * materialParams.baseColorFactor.rgb;
+        material.baseColor.a = 1.0;
+        material.metallic = materialParams.metallic;
+        material.roughness = mix(materialParams.roughness, 0.12, d.a * materialParams.dropletStrength);
+        material.clearCoat = materialParams.clearCoat;
+        material.clearCoatRoughness = mix(materialParams.clearCoatRoughness, 0.02, d.a);
+    }
+}

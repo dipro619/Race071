@@ -1,0 +1,23 @@
+// Alpha-blended sprites: contact shadow blob and tyre water spray.
+material {
+    name : SpriteAlpha,
+    shadingModel : unlit,
+    blending : transparent,
+    depthWrite : false,
+    culling : none,
+    requires : [ uv0, color ],
+    parameters : [
+        { type : sampler2d, name : sprite },
+        { type : float4, name : tint }
+    ]
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        vec4 t = texture(materialParams_sprite, getUV0());
+        vec4 c = getColor();
+        float a = t.a * c.a * materialParams.tint.a;
+        material.baseColor = vec4(materialParams.tint.rgb * c.rgb * a, a);
+    }
+}
