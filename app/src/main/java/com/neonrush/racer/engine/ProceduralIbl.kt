@@ -107,43 +107,22 @@ class ProceduralIbl(engine: Engine, size: Int = 64) {
             }
         }
 
-        var dim = size
-        for (level in 0 until levels) {
-            val faceBytes = dim * dim * 4 * 4
-            val buffer = ByteBuffer.allocateDirect(faceBytes * 6).order(ByteOrder.nativeOrder())
-            for (f in 0 until 6) {
-                val src = faces[f]
-                for (i in 0 until dim * dim) {
-                    buffer.putFloat(src[i * 3]); buffer.putFloat(src[i * 3 + 1]); buffer.putFloat(src[i * 3 + 2])
-                    buffer.putFloat(1f)
-                }
-            }
-            buffer.flip()
-            // cubemap upload: the six faces are consecutive "layers" (z = 0..5)
-            cubemap.setImage(
-                engine, level, 0, 0, 0, dim, dim, 6,
-                Texture.PixelBufferDescriptor(buffer, Texture.Format.RGBA, Texture.Type.FLOAT)
-            )
-            if (dim > 1) {
-                // box-filter down to the next (rougher) level
-                val nd = dim / 2
-                val next = Array(6) { FloatArray(nd * nd * 3) }
-                for (f in 0 until 6) {
-                    val src = faces[f]; val dst = next[f]
-                    for (y in 0 until nd) for (x in 0 until nd) for (ch in 0 until 3) {
-                        val a = src[((y * 2) * dim + x * 2) * 3 + ch]
-                        val b = src[((y * 2) * dim + x * 2 + 1) * 3 + ch]
-                        val c2 = src[((y * 2 + 1) * dim + x * 2) * 3 + ch]
-                        val d = src[((y * 2 + 1) * dim + x * 2 + 1) * 3 + ch]
-                        // clamp the hot lobes a little more at every level so rough
-                        // surfaces receive a soft glow instead of fireflies
-                        dst[(y * nd + x) * 3 + ch] = min((a + b + c2 + d) * 0.25f, max(1.5f, 6f - level))
-                    }
-                }
-                faces = next
-                dim = nd
+        // Upload level 0 only. Filament 1.57.1's Java setImage computes a wrong
+        // buffer size for mip levels above 0 (native abort), so the GPU builds those.
+        val buffer = ByteBuffer.allocateDirect(size * size * 4 * 4 * 6).order(ByteOrder.nativeOrder())
+        for (face in faces) {
+            for (t in 0 until size * size) {
+                buffer.putFloat(face[t * 3]); buffer.putFloat(face[t * 3 + 1]); buffer.putFloat(face[t * 3 + 2])
+                buffer.putFloat(1f)
             }
         }
+        buffer.flip()
+        // cubemap upload: the six faces are consecutive "layers" (z = 0..5)
+        cubemap.setImage(
+            engine, 0, 0, 0, 0, size, size, 6,
+            Texture.PixelBufferDescriptor(buffer, Texture.Format.RGBA, Texture.Type.FLOAT)
+        )
+        cubemap.generateMipmaps(engine)
 
         // 2-band spherical harmonics, already in Filament's pre-scaled form:
         // irradiance(n) = sh0 + sh1 * n.y + sh2 * n.z + sh3 * n.x
